@@ -7,6 +7,7 @@ import {
   Check, ChevronRight, Mail, Send, Star, ArrowRight, Shield
 } from "lucide-react";
 import InfinityCanvas from "@/components/InfinityCanvas";
+import HeroCanvas from "@/components/HeroCanvas";
 
 // ─── useRollup Hook ───────────────────────────────────────────────────────────
 function useRollup(target: number, duration = 900, active = true) {
@@ -106,7 +107,6 @@ export default function MarketingPage() {
   const settings = settingsQuery.data ?? {};
   const heroHeadline = settings["hero_headline"] ?? "The Operating System for Modern Gyms";
   const heroSubheadline = settings["hero_subheadline"] ?? "AI-powered member management, retention radar, and revenue recovery — all in one platform.";
-  const heroVideoUrl = settings["hero_video_url"] ?? "https://www.w3schools.com/html/mov_bbb.mp4";
 
   const membersRollup = useRollup(48200, 900, statsActive);
   const gymsRollup = useRollup(512, 900, statsActive);
@@ -201,15 +201,10 @@ export default function MarketingPage() {
 
       {/* ── Hero ───────────────────────────────────────────────────── */}
       <section className="relative min-h-screen flex flex-col items-center justify-center text-center px-6 pt-20">
-        {/* Video background */}
-        <div className="absolute inset-0 overflow-hidden" style={{ zIndex: 0 }}>
-          <video
-            autoPlay muted loop playsInline
-            className="absolute inset-0 w-full h-full object-cover opacity-20"
-            src={heroVideoUrl}
-          />
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.7) 60%, #000 100%)" }} />
-        </div>
+        {/* Interactive hero canvas — mouse + scroll reactive grid */}
+        <HeroCanvas />
+        {/* Bottom fade to black so sections below blend cleanly */}
+        <div className="absolute bottom-0 left-0 right-0 h-32 pointer-events-none" style={{ zIndex: 1, background: "linear-gradient(to bottom, transparent, #000)" }} />
 
         <div className="relative z-10 max-w-4xl mx-auto">
           {/* Badge */}
