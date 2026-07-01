@@ -232,6 +232,14 @@ export default function MemberDashboard() {
     if (!nlpInput.trim()) return;
     const result = parseNlpMacros(nlpInput, lexicon);
     setParsed(result);
+    if (typeof pendo !== "undefined") {
+      pendo.track("nutrition_parsed", {
+        raw_input: nlpInput,
+        items_count: result.items.length,
+        total_calories: result.calories,
+        matched_items: result.items.join(", ").substring(0, 200),
+      });
+    }
   }, [nlpInput, lexicon]);
 
   const handleLogMeal = async () => {
@@ -246,6 +254,17 @@ export default function MemberDashboard() {
         totalCarbs: parsed.carbs,
         totalFats: parsed.fats,
       });
+      if (typeof pendo !== "undefined") {
+        pendo.track("meal_logged", {
+          member_id: memberId,
+          raw_input: nlpInput,
+          items_count: parsed.items.length,
+          total_calories: parsed.calories,
+          total_protein: parsed.protein,
+          total_carbs: parsed.carbs,
+          total_fats: parsed.fats,
+        });
+      }
       toast.success("🥗 Meal logged to your daily database!");
       setNlpInput("");
       setParsed(null);

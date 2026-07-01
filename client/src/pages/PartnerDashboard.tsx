@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import {
@@ -172,8 +172,24 @@ function CouponMatrix() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ code: "", discountType: "percent" as "percent" | "flat", discountValue: 10, expiryDate: "", usageLimit: 100 });
   const couponsQuery = trpc.coupons.list.useQuery();
-  const createMutation = trpc.coupons.create.useMutation({ onSuccess: () => { couponsQuery.refetch(); setShowCreate(false); toast.success("Coupon created!"); } });
-  const deleteMutation = trpc.coupons.delete.useMutation({ onSuccess: () => { couponsQuery.refetch(); toast.success("Coupon deleted."); } });
+  const createMutation = trpc.coupons.create.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("coupon_created", {
+        code: variables.code,
+        discount_type: variables.discountType,
+        discount_value: variables.discountValue,
+        expiry_date: variables.expiryDate || "",
+        usage_limit: variables.usageLimit,
+      });
+    }
+    couponsQuery.refetch(); setShowCreate(false); toast.success("Coupon created!");
+  } });
+  const deleteMutation = trpc.coupons.delete.useMutation({ onSuccess: (_data, couponId) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("coupon_deleted", { coupon_id: couponId });
+    }
+    couponsQuery.refetch(); toast.success("Coupon deleted.");
+  } });
 
   return (
     <div className="fi8-card p-5">
@@ -237,22 +253,86 @@ export default function PartnerDashboard() {
   const attendanceQuery = trpc.attendance.list.useQuery({ date: new Date().toISOString().split("T")[0] });
   const billingQuery = trpc.billing.list.useQuery({ status: "all" });
   const upsertMutation = trpc.members.upsert.useMutation({
-    onSuccess: () => { membersQuery.refetch(); statsQuery.refetch(); setShowMemberModal(false); setEditingMember(null); toast.success("Member saved!"); }
+    onSuccess: (_data, variables) => {
+      if (typeof pendo !== "undefined") {
+        if (variables.id) {
+          pendo.track("member_updated", {
+            member_id: variables.id,
+            plan: variables.plan,
+            status: variables.status,
+          });
+        } else {
+          pendo.track("member_created", {
+            plan: variables.plan,
+            status: variables.status,
+            has_email: Boolean(variables.email),
+            has_phone: Boolean(variables.phone),
+            goal: variables.goal || "",
+          });
+        }
+      }
+      membersQuery.refetch(); statsQuery.refetch(); setShowMemberModal(false); setEditingMember(null); toast.success("Member saved!");
+    }
   });
   const deleteMutation = trpc.members.delete.useMutation({
-    onSuccess: () => { membersQuery.refetch(); statsQuery.refetch(); toast.success("Member removed."); }
+    onSuccess: (_data, memberId) => {
+      if (typeof pendo !== "undefined") {
+        pendo.track("member_deleted", { member_id: memberId });
+      }
+      membersQuery.refetch(); statsQuery.refetch(); toast.success("Member removed.");
+    }
   });
   const checkinMutation = trpc.attendance.checkin.useMutation({
-    onSuccess: () => { attendanceQuery.refetch(); statsQuery.refetch(); toast.success("Check-in recorded!"); }
+    onSuccess: (_data, variables) => {
+      if (typeof pendo !== "undefined") {
+        const member = members.find(m => m.id === variables.memberId);
+        pendo.track("member_checked_in", {
+          member_id: variables.memberId,
+          member_plan: member?.plan || "",
+        });
+      }
+      attendanceQuery.refetch(); statsQuery.refetch(); toast.success("Check-in recorded!");
+    }
   });
   const markPaidMutation = trpc.billing.markPaid.useMutation({
-    onSuccess: () => { billingQuery.refetch(); statsQuery.refetch(); toast.success("Payment marked as paid!"); }
+    onSuccess: (_data, billingId) => {
+      if (typeof pendo !== "undefined") {
+        const entry = (billingQuery.data ?? []).find(b => b.id === billingId);
+        pendo.track("payment_marked_paid", {
+          billing_id: billingId,
+          member_id: entry?.memberId ?? 0,
+          amount: entry?.amount ?? 0,
+          previous_status: entry?.status ?? "",
+        });
+      }
+      billingQuery.refetch(); statsQuery.refetch(); toast.success("Payment marked as paid!");
+    }
   });
 
   const stats = statsQuery.data;
   const members = membersQuery.data?.data ?? [];
   const total = membersQuery.data?.total ?? 0;
   const totalPages = Math.ceil(total / 10);
+
+  const searchTrackMountRef = useRef(true);
+  useEffect(() => {
+    if (searchTrackMountRef.current) {
+      searchTrackMountRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (typeof pendo !== "undefined") {
+        pendo.track("member_search_executed", {
+          search_query: search,
+          status_filter: statusFilter,
+          plan_filter: planFilter,
+          results_count: total,
+          page,
+        });
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search, statusFilter, planFilter]);
 
   const handleSaveMember = (data: Record<string, unknown>) => {
     upsertMutation.mutate({

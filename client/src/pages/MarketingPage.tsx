@@ -146,6 +146,12 @@ export default function MarketingPage() {
     if (!email) return;
     try {
       await captureLeadMutation.mutateAsync({ email });
+      if (typeof pendo !== "undefined") {
+        pendo.track("trial_lead_captured", {
+          email,
+          source: "landing_page",
+        });
+      }
       toast.success("You're on the list! We'll be in touch soon.");
       setEmail("");
     } catch {
@@ -158,6 +164,13 @@ export default function MarketingPage() {
     setContactLoading(true);
     try {
       await submitContactMutation.mutateAsync(contactForm);
+      if (typeof pendo !== "undefined") {
+        pendo.track("contact_form_submitted", {
+          name: contactForm.name,
+          subject: contactForm.subject,
+          message_length: contactForm.message.length,
+        });
+      }
       toast.success("Message sent! We'll get back to you within 24 hours.");
       setContactForm({ name: "", subject: "", message: "" });
     } catch {

@@ -118,6 +118,12 @@ export default function LoginPage() {
     try {
       const result = await signIn(loginEmail, loginPassword);
       if (!result) {
+        if (typeof pendo !== "undefined") {
+          pendo.track("user_sign_in_failed", {
+            portal_type: portal.id,
+            failure_reason: "invalid_credentials",
+          });
+        }
         toast.error("Invalid credentials. Please try again.");
         return;
       }
@@ -125,17 +131,44 @@ export default function LoginPage() {
       const expectedRole = portal.role;
       if (result.role !== expectedRole && !(expectedRole === "developer" && result.role === "developer")) {
         if (result.role === "developer") {
+          if (typeof pendo !== "undefined") {
+            pendo.track("user_signed_in", {
+              portal_type: portal.id,
+              user_role: result.role,
+              email: loginEmail,
+            });
+          }
           toast.success("Logged in as Developer. Redirecting to Superadmin...");
           navigate("/superadmin");
           return;
         }
         if (result.role === "partner_admin") {
+          if (typeof pendo !== "undefined") {
+            pendo.track("user_signed_in", {
+              portal_type: portal.id,
+              user_role: result.role,
+              email: loginEmail,
+            });
+          }
           toast.success("Logged in as Partner Admin. Redirecting...");
           navigate("/dashboard");
           return;
         }
+        if (typeof pendo !== "undefined") {
+          pendo.track("user_sign_in_failed", {
+            portal_type: portal.id,
+            failure_reason: "role_mismatch",
+          });
+        }
         toast.error(`This portal is for ${expectedRole.replace("_", " ")} accounts only.`);
         return;
+      }
+      if (typeof pendo !== "undefined") {
+        pendo.track("user_signed_in", {
+          portal_type: portal.id,
+          user_role: result.role,
+          email: loginEmail,
+        });
       }
       toast.success(`Welcome back! Redirecting to ${portal.label}...`);
       navigate(portal.route);
@@ -149,9 +182,15 @@ export default function LoginPage() {
     try {
       const result = await signIn("admin@fi8ness.com", "devpass2026");
       if (result) {
+        if (typeof pendo !== "undefined") {
+          pendo.track("judge_auto_login", { success: true });
+        }
         toast.success("Judge portal access granted. Redirecting to Superadmin...");
         navigate("/superadmin");
       } else {
+        if (typeof pendo !== "undefined") {
+          pendo.track("judge_auto_login", { success: false });
+        }
         toast.error("Auto-login failed. Please try manually.");
       }
     } finally {

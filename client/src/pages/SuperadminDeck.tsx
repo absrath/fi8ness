@@ -23,8 +23,14 @@ function PassphraseGate({ onUnlock }: { onUnlock: () => void }) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (input === SECURITY_PASSPHRASE) {
+      if (typeof pendo !== "undefined") {
+        pendo.track("superadmin_unlocked", { attempts_before_success: attempts });
+      }
       onUnlock();
     } else {
+      if (typeof pendo !== "undefined") {
+        pendo.track("superadmin_unlock_failed", { attempt_number: attempts + 1 });
+      }
       setShake(true);
       setAttempts(a => a + 1);
       setTimeout(() => setShake(false), 600);
@@ -131,8 +137,24 @@ function FoodLexiconTab() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", aliases: "", category: "", region: "Indian" as "Indian" | "Global", caloriesPer100g: 0, proteinPer100g: 0, carbsPer100g: 0, fatsPer100g: 0, defaultServingG: 100 });
   const foodQuery = trpc.food.list.useQuery({ search });
-  const upsertMutation = trpc.food.upsert.useMutation({ onSuccess: () => { foodQuery.refetch(); setShowForm(false); setEditItem(null); toast.success("Food item saved!"); } });
-  const deleteMutation = trpc.food.delete.useMutation({ onSuccess: () => { foodQuery.refetch(); toast.success("Food item deleted."); } });
+  const upsertMutation = trpc.food.upsert.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("food_item_saved", {
+        food_name: variables.name,
+        region: variables.region,
+        calories_per_100g: variables.caloriesPer100g,
+        is_new: !variables.id,
+        category: variables.category || "",
+      });
+    }
+    foodQuery.refetch(); setShowForm(false); setEditItem(null); toast.success("Food item saved!");
+  } });
+  const deleteMutation = trpc.food.delete.useMutation({ onSuccess: (_data, foodId) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("food_item_deleted", { food_id: foodId });
+    }
+    foodQuery.refetch(); toast.success("Food item deleted.");
+  } });
 
   const openEdit = (item: Record<string, unknown>) => {
     setEditItem(item);
@@ -229,8 +251,26 @@ function CaloricOverridesTab() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ key: "", value: 0, description: "", enabled: true });
   const overridesQuery = trpc.overrides.list.useQuery();
-  const upsertMutation = trpc.overrides.upsert.useMutation({ onSuccess: () => { overridesQuery.refetch(); setShowForm(false); toast.success("Override saved!"); } });
-  const toggleMutation = trpc.overrides.toggle.useMutation({ onSuccess: () => overridesQuery.refetch() });
+  const upsertMutation = trpc.overrides.upsert.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("caloric_override_saved", {
+        key: variables.key,
+        value: variables.value,
+        description: variables.description || "",
+        enabled: variables.enabled ?? true,
+      });
+    }
+    overridesQuery.refetch(); setShowForm(false); toast.success("Override saved!");
+  } });
+  const toggleMutation = trpc.overrides.toggle.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("caloric_override_toggled", {
+        override_id: variables.id,
+        enabled: variables.enabled,
+      });
+    }
+    overridesQuery.refetch();
+  } });
   const deleteMutation = trpc.overrides.delete.useMutation({ onSuccess: () => { overridesQuery.refetch(); toast.success("Override deleted."); } });
 
   return (
@@ -278,7 +318,17 @@ function CaloricOverridesTab() {
 // ─── Tab: User Management ─────────────────────────────────────────────────────
 function UserManagementTab() {
   const profilesQuery = trpc.fi8auth.listProfiles.useQuery();
-  const updateRoleMutation = trpc.fi8auth.updateProfileRole.useMutation({ onSuccess: () => { profilesQuery.refetch(); toast.success("Role updated!"); } });
+  const updateRoleMutation = trpc.fi8auth.updateProfileRole.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      const profile = (profilesQuery.data ?? []).find(p => p.id === variables.id);
+      pendo.track("user_role_changed", {
+        profile_id: variables.id,
+        new_role: variables.role,
+        previous_role: profile?.role || "",
+      });
+    }
+    profilesQuery.refetch(); toast.success("Role updated!");
+  } });
   const leadsQuery = trpc.leads.list.useQuery();
 
   return (
@@ -328,7 +378,15 @@ function UserManagementTab() {
 // ─── Tab: Gym Settings ────────────────────────────────────────────────────────
 function GymSettingsTab() {
   const settingsQuery = trpc.settings.getAll.useQuery();
-  const upsertManyMutation = trpc.settings.upsertMany.useMutation({ onSuccess: () => { settingsQuery.refetch(); toast.success("Settings saved!"); } });
+  const upsertManyMutation = trpc.settings.upsertMany.useMutation({ onSuccess: (_data, variables) => {
+    if (typeof pendo !== "undefined") {
+      pendo.track("gym_settings_saved", {
+        settings_count: variables.length,
+        settings_keys: variables.map(i => i.key).join(","),
+      });
+    }
+    settingsQuery.refetch(); toast.success("Settings saved!");
+  } });
   const [form, setForm] = useState<Record<string, string>>({});
 
   useEffect(() => {
