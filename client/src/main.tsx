@@ -9,6 +9,8 @@ import { getLoginUrl } from "./const";
 import "./index.css";
 import { Fi8AuthProvider } from "./contexts/AuthContext";
 
+pendo.initialize({ visitor: { id: '' } });
+
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
