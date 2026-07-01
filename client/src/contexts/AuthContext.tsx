@@ -40,6 +40,14 @@ export function Fi8AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await signInMutation.mutateAsync({ email, password });
       if (result.success && result.user) {
         setUser(result.user as Fi8User);
+        pendo.identify({
+          visitor: {
+            id: result.user.id,
+            email: result.user.email,
+            full_name: result.user.name,
+            role: result.user.role,
+          },
+        });
         return { role: result.user.role as Fi8Role };
       }
       setError(result.error || "Invalid credentials");
@@ -58,6 +66,7 @@ export function Fi8AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signOutMutation.mutateAsync();
       setUser(null);
+      pendo.clearSession();
     } finally {
       setLoading(false);
     }
