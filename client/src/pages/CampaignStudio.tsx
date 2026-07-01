@@ -33,7 +33,16 @@ export default function CampaignStudio() {
   const audienceCountQuery = trpc.campaigns.audienceCount.useQuery(audience);
   const settingsQuery = trpc.settings.getAll.useQuery();
   const createMutation = trpc.campaigns.create.useMutation({
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      if (typeof pendo !== "undefined") {
+        pendo.track("campaign_sent", {
+          title: variables.title,
+          channel: variables.channel,
+          audience: variables.audience || "",
+          body_length: (variables.body || "").length,
+          reach: variables.reach,
+        });
+      }
       campaignsQuery.refetch();
       toast.success("Campaign sent successfully!");
       setTitle("");
@@ -54,8 +63,24 @@ export default function CampaignStudio() {
         setTitle(result.data.title ?? "");
         setBody(result.data.body ?? "");
         if (result.data.channel) setChannel(result.data.channel as typeof channel);
+        if (typeof pendo !== "undefined") {
+          pendo.track("ai_campaign_generated", {
+            template_type: templateType,
+            gym_name: gymName,
+            success: true,
+            generated_channel: result.data.channel || "",
+          });
+        }
         toast.success("AI template generated!");
       } else {
+        if (typeof pendo !== "undefined") {
+          pendo.track("ai_campaign_generated", {
+            template_type: templateType,
+            gym_name: gymName,
+            success: false,
+            generated_channel: "",
+          });
+        }
         toast.error("AI generation failed. Please try again.");
       }
     } finally {

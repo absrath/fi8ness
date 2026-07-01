@@ -55,6 +55,26 @@ const fi8authRouter = router({
       const hash = await bcrypt.hash(input.password, 10);
       try {
         await db.insert(profiles).values({ email: input.email, passwordHash: hash, name: input.name, role: input.role });
+        try {
+          fetch("https://data.pendo.io/data/track", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-pendo-integration-key": "d12ad0c2-238f-44cc-a3ee-76b8e15d7998",
+            },
+            body: JSON.stringify({
+              type: "track",
+              event: "user_registered",
+              visitorId: input.email,
+              accountId: "fi8ness",
+              timestamp: Date.now(),
+              properties: {
+                user_role: input.role,
+                email: input.email,
+              },
+            }),
+          });
+        } catch { /* tracking should not break registration */ }
         return { success: true };
       } catch {
         return { success: false, error: "Email already exists" };

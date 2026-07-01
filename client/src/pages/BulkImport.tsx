@@ -66,6 +66,15 @@ export default function BulkImport() {
       setStage("validating");
       const parsed = parseCSV(text);
       setRows(parsed);
+      if (typeof pendo !== "undefined") {
+        const validParsed = parsed.filter(r => r.valid).length;
+        pendo.track("bulk_import_file_uploaded", {
+          file_name: file.name,
+          total_rows: parsed.length,
+          valid_rows: validParsed,
+          invalid_rows: parsed.length - validParsed,
+        });
+      }
       setProgress(60);
       setStage("validating");
       setTimeout(() => setProgress(80), 300);
@@ -110,6 +119,16 @@ export default function BulkImport() {
       setProgress(Math.round(((i + 1) / validRows.length) * 100));
     }
     setStage("done");
+    if (typeof pendo !== "undefined") {
+      pendo.track("bulk_import_completed", {
+        file_name: fileName,
+        total_rows: rows.length,
+        valid_rows: validRows.length,
+        invalid_rows: rows.length - validRows.length,
+        imported_count: importedCount,
+        error_count: errorCount,
+      });
+    }
     toast.success(`Import complete! ${importedCount} members added, ${errorCount} errors.`);
   };
 
@@ -171,6 +190,9 @@ export default function BulkImport() {
               const a = document.createElement("a");
               a.href = url; a.download = "fi8ness_import_template.csv"; a.click();
               URL.revokeObjectURL(url);
+              if (typeof pendo !== "undefined") {
+                pendo.track("sample_template_downloaded", { file_type: "csv" });
+              }
             }}
             className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border border-white/20 hover:bg-white/5 transition-colors"
           >
